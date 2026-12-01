@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPS 경로 시각화 (output.json)</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <style>
+    html, body, #map {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    .info-panel {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 10px 14px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+      font-family: sans-serif;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="info-panel">
+    <strong>GPS 좌표 경로</strong><br />
+    총 포인트: <span id="point-count">0</span>개
+  </div>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map("map");
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    fetch("./output.json")
+      .then((res) => {
+        if (!res.ok) throw new Error("output.json을 불러올 수 없습니다.");
+        return res.json();
+      })
+      .then((data) => {
+        document.getElementById("point-count").textContent = data.length;
+
+        const latLngs = data.map((pt) => [pt.lat, pt.lng]);
+
+        const polyline = L.polyline(latLngs, {
+          color: "#2563eb",
+          weight: 4,
+          opacity: 0.85
+        }).addTo(map);
+
+        data.forEach((pt, idx) => {
+          const label =
+            idx === 0 ? "출발점" : idx === data.length - 1 ? "도착점" : `포인트 #${pt.index}`;
+
+          L.circleMarker([pt.lat, pt.lng], {
+            radius: 6,
+            color: "#1e3a8a",
+            fillColor: idx === 0 ? "#16a34a" : idx === data.length - 1 ? "#dc2626" : "#3b82f6",
+            fillOpacity: 0.9,
+            weight: 2
+          })
+            .bindPopup(
+              `<b>${label}</b><br/>` +
+              `위도: ${pt.lat}<br/>` +
+              `경도: ${pt.lng}<br/>` +
+              `속도: ${pt.speed ?? "-"}`
+            )
+            .addTo(map);
+        });
+
+        if (latLngs.length > 0) {
+          map.fitBounds(polyline.getBounds(), { padding: [30, 30] });
+        }
+      })
+      .catch((err) => {
+        console.error(err);
+        alert("데이터 로딩 실패: output.json 파일과 Python HTTP 서버 실행 여부를 확인하세요.");
+      });
+  </script>
+</body>
+</html>
